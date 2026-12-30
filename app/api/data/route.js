@@ -66,7 +66,7 @@ export async function GET(req) {
     try {
         if (s.role !== 'staff') {
             const members = await pool.query(
-                'SELECT id, name, rank FROM members'
+                'SELECT id, name, rank FROM members WHERE active'
             );
 
             return json({
@@ -77,19 +77,21 @@ export async function GET(req) {
             });
         }
 
-        const [members, dues, payments, expenses] =
+        const [members, dues, payments, expenses, archivedMembers] =
             await Promise.all([
-                pool.query('SELECT id, name, rank FROM members'),
+                pool.query('SELECT id, name, rank FROM members WHERE active'),
                 pool.query('SELECT month, amount FROM dues'),
                 pool.query('SELECT member_id, month, amount FROM payments'),
-                pool.query('SELECT id, month, label, amount FROM expenses')
+                pool.query('SELECT id, month, label, amount FROM expenses'),
+                pool.query('SELECT id, name, rank FROM members WHERE NOT active')
             ]);
 
         return json({
             members: members.rows,
             dues: dues.rows,
             payments: payments.rows,
-            expenses: expenses.rows
+            expenses: expenses.rows,
+            archivedMembers: archivedMembers.rows
         });
 
     } catch (e) {
@@ -145,15 +147,19 @@ export async function POST(req) {
 
         switch (d.action) {
 
-            case 'member':
+            case 'member': {
                 validate(validText(d.name, 50), 'Pseudo invalide');
                 validate(RANKS.includes(d.rank), 'Grade invalide');
 
-                await pool.query(
-                    'INSERT INTO members(name, rank) VALUES($1, $2)',
+                const result = await pool.query(
+                    `INSERT INTO members(name, rank) VALUES($1, $2)
+                     ON CONFLICT(name) DO UPDATE SET active=true, rank=excluded.rank
+                     WHERE NOT members.active RETURNING id`,
                     [d.name.trim(), d.rank]
                 );
+                validate(result.rowCount > 0, 'Membre déjà présent');
                 break;
+            }
 
             case 'editMember':
                 validate(validId(d.id), 'Identifiant invalide');
@@ -161,7 +167,7 @@ export async function POST(req) {
                 validate(RANKS.includes(d.rank), 'Grade invalide');
 
                 await pool.query(
-                    'UPDATE members SET name=$1, rank=$2 WHERE id=$3',
+                    'UPDATE members SET name=$1, rank=$2 WHERE id=$3 AND active',
                     [d.name.trim(), d.rank, d.id]
                 );
                 break;
@@ -170,7 +176,7 @@ export async function POST(req) {
                 validate(validId(d.id), 'Identifiant invalide');
 
                 await pool.query(
-                    'DELETE FROM members WHERE id=$1',
+                    'UPDATE members SET active=false WHERE id=$1',
                     [d.id]
                 );
                 break;
@@ -191,6 +197,7 @@ export async function POST(req) {
                     `INSERT INTO payments(member_id, month, amount)
                      SELECT $1, month, amount FROM dues
                      WHERE month=$2 AND amount>0
+                       AND EXISTS (SELECT 1 FROM members WHERE id=$1 AND active)
                      ON CONFLICT(member_id, month)
                      DO UPDATE SET amount=GREATEST(payments.amount, excluded.amount)`,
                     [d.id, d.month]
@@ -199,17 +206,19 @@ export async function POST(req) {
                 break;
             }
 
-            case 'payment':
+            case 'payment': {
                 validate(validId(d.id), 'Identifiant invalide');
 
-                await pool.query(
+                const result = await pool.query(
                     `INSERT INTO payments(member_id, month, amount)
-                     VALUES($1, $2, $3)
+                     SELECT $1, $2, $3 FROM members WHERE id=$1 AND active
                      ON CONFLICT(member_id, month)
                      DO UPDATE SET amount=excluded.amount`,
                     [d.id, d.month, d.amount]
                 );
+                validate(result.rowCount > 0, 'Membre inactif ou introuvable');
                 break;
+            }
 
             case 'expense':
                 validate(validText(d.label, 200), 'Motif invalide');
