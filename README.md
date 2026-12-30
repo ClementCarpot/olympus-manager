@@ -70,7 +70,7 @@ absolue de sécurité.
 
 ## Version
 
-Version actuelle : 0.10
+Version actuelle : 0.11
 
 ## Avertissement
 

@@ -29,3 +29,5 @@ backups/
 .vscode/
 .idea/
 .DS_Store
+/public/classes/
+/public/google*.html

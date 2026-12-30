@@ -1,3 +1,4 @@
+import {displaySession} from '../../profiles';
 import { session, base } from '../../auth';
 import pg from 'pg';
 
@@ -137,7 +138,7 @@ async function financial(d,s) {
 }
 
 export async function GET(req) {
-    const s = session(req);
+    let s = session(req);
 
     if (!s) {
         return json({ error: 'Connexion requise' }, 401);
@@ -153,7 +154,7 @@ export async function GET(req) {
                 members: members.rows,
                 dues: [],
                 payments: [],
-                expenses: []
+                expenses: [], archivedMembers: [], gifts: [], paymentHistory: [], giftHistory: [], cash: []
             });
         }
 
@@ -167,6 +168,9 @@ export async function GET(req) {
                 pool.query('SELECT id, name, rank FROM members WHERE NOT active'), pool.query('SELECT * FROM gifts'), pool.query('SELECT * FROM payment_history ORDER BY id'), pool.query('SELECT * FROM gift_history ORDER BY id'), pool.query('SELECT * FROM cash_movements ORDER BY id')
             ]);
 
+        const aliases=new Map((await pool.query('SELECT discord_id,COALESCE(nickname,discord_name) AS name FROM users')).rows.map(u=>[u.discord_id,u.name]));
+        for(const row of payments.rows){row.collector_name=aliases.get(row.collector_id)||row.collector_name;row.modified_name=aliases.get(row.modified_id)||row.modified_name;}
+        for(const row of [...gifts.rows,...paymentHistory.rows,...giftHistory.rows])row.actor_name=aliases.get(row.actor_id)||row.actor_name;
         return json({
             members: members.rows,
             dues: dues.rows,
@@ -182,7 +186,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-    const s = session(req);
+    let s = session(req);
 
     if (!s) {
         return json({ error: 'Connexion requise' }, 401);
@@ -201,6 +205,7 @@ export async function POST(req) {
     }
 
     try {
+        s = await displaySession(s);
         const d = await req.json();
 
         validate(
