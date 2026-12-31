@@ -146,12 +146,8 @@ export async function GET(req) {
 
     try {
         if (s.role !== 'staff') {
-            const members = await pool.query(
-                'SELECT id, name, rank FROM members WHERE active'
-            );
-
             return json({
-                members: members.rows,
+                members: [],
                 dues: [],
                 payments: [],
                 expenses: [], archivedMembers: [], gifts: [], paymentHistory: [], giftHistory: [], cash: []
