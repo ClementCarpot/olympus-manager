@@ -1,0 +1,93 @@
+.perco-page{--pc-ink:#e7f2f5;--pc-muted:#9dbbc6;--pc-line:#294653;--pc-card:#1b2c38;--pc-accent:#b2dfeb;display:grid;gap:18px;color:var(--pc-ink)}
+.perco-page article{margin:0;border-color:var(--pc-line)}
+.perco-control{padding:18px 22px 0}
+.perco-control-top,.perco-period,.perco-visibility,.perco-meta,.perco-reference,.perco-fight-head,.perco-fight-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.perco-control-top,.perco-fight-head,.perco-fight-foot{justify-content:space-between}
+.perco-period-title{font-size:21px;font-weight:650;letter-spacing:-.03em}
+.perco-visibility{color:var(--pc-muted);font-size:12px}
+.perco-tabs{display:flex;gap:22px;margin-top:18px;border-bottom:1px solid var(--pc-line);overflow:auto}
+.perco-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--pc-muted);white-space:nowrap;padding:11px 1px}
+.perco-tabs button.selected{border-color:var(--pc-accent);color:var(--pc-accent)}
+.perco-tabs button span{margin-left:7px;border-radius:20px;padding:2px 7px;background:#294653;font-size:12px}
+.perco-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.perco-stats article{padding:16px 18px;display:grid;gap:10px}
+.perco-stats strong{font-size:28px;line-height:1;font-variant-numeric:tabular-nums;color:var(--pc-accent)}
+.perco-stats .victory strong{color:#86efac}.perco-stats .defeat strong{color:#fca5a5}.perco-stats .waiting strong{color:#fde68a}
+.perco-fights{display:grid;gap:14px;min-width:0}
+.perco-fights>h3{margin:2px 0;font-size:20px}
+.perco-fight{padding:18px 20px;overflow:hidden}
+.perco-fight.perco-editing{border-color:#6b9aaa}
+.perco-outcome,.perco-status{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 11px;font-size:12px;font-weight:650;white-space:nowrap}
+.perco-outcome:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.perco-outcome.victory,.perco-status.approved{background:#163b32;color:#86efac}
+.perco-outcome.defeat,.perco-status.rejected{background:#482c35;color:#fecaca}
+.perco-outcome.unknown,.perco-status.pending{background:#493b24;color:#fde68a}
+.perco-duration{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.035em;color:#e7f2f5}
+.perco-versus{font-size:13px;color:var(--pc-muted)}
+.perco-reference{margin:9px 0 16px}
+.perco-reference small+small{border-left:1px solid #466574;padding-left:10px}
+.perco-points{color:var(--pc-accent);font-variant-numeric:tabular-nums}
+.perco-fight-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+.perco-fight-body.no-image{grid-template-columns:1fr}
+.perco-screenshot{border:1px solid var(--pc-line);border-radius:10px;overflow:hidden;background:#101b24}
+.perco-screenshot a{display:block;color:var(--pc-accent);text-decoration:none}
+.perco-screenshot img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain}
+.perco-screenshot a span{display:block;padding:9px 12px;font-size:12px;border-top:1px solid var(--pc-line)}
+.perco-screenshot a:hover span{background:#203642}
+.perco-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.perco-team{min-width:0;background:#14232e;border:1px solid var(--pc-line);border-radius:10px;padding:12px}
+.perco-team-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:3px}
+.perco-team-head span{font-size:12px;color:var(--pc-muted);font-variant-numeric:tabular-nums}
+.perco-team.winners .perco-team-head strong{color:#86efac}.perco-team.losers .perco-team-head strong{color:#fca5a5}
+.perco-names{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.perco-names>span{padding:4px 8px;border:1px solid #294653;border-radius:6px;background:#203642;font-size:12px;overflow-wrap:anywhere;max-width:100%}
+.perco-alert{background:#352f25;border:1px solid #6b5533;border-radius:9px;margin-top:12px;padding:10px 12px;color:#fde68a;font-size:12px}
+.perco-alert ul{margin:6px 0 0;padding-left:18px;line-height:1.55}
+.perco-reason{display:grid;gap:4px;overflow-wrap:anywhere}
+.perco-fight-foot{border-top:1px solid var(--pc-line);padding-top:13px;margin-top:16px}
+.perco-fight-foot>div{margin-left:auto}
+.perco-fight-foot a{color:var(--pc-accent);font-size:13px;text-decoration:none}
+.perco-editor{border-top:1px solid var(--pc-line);margin-top:17px;padding-top:18px}
+.perco-editor form{display:grid;gap:13px;margin-bottom:0}
+.perco-editor label{display:grid;gap:6px;margin:0;align-items:start;color:var(--pc-muted);font-size:13px;min-width:0}
+.perco-editor input,.perco-editor select,.perco-editor textarea{width:100%;min-width:0;font:inherit;color:var(--pc-ink)}
+.perco-editor textarea{resize:vertical;background:#203642;border:1px solid #466574;border-radius:6px;padding:10px}
+.perco-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.perco-duration-fields,.perco-editor-teams{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}
+.perco-editor-teams>div{min-width:0}
+.perco-matches{display:grid;gap:4px;margin-top:6px;overflow-wrap:anywhere}
+.perco-matches .missing{color:#fde68a}.perco-matches .match{color:#86efac}
+.perco-estimate{padding:12px;background:#14232e;border:1px solid var(--pc-line);border-radius:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--pc-accent)}
+.perco-editor .perco-confirm{display:flex;align-items:flex-start;color:var(--pc-ink)}
+.perco-editor .perco-confirm input{width:auto;margin:2px 0 0}
+.perco-actions{display:flex;gap:8px;flex-wrap:wrap}
+.perco-rank{min-width:30px;text-align:center;display:inline-block;padding:6px;border-radius:7px;background:#203642;font-weight:650}
+.perco-rank.rank-1{color:#fde68a;background:#493b24}.perco-rank.rank-2{color:#e2e8f0}.perco-rank.rank-3{color:#f5c2a0}
+.perco-empty{color:var(--pc-muted);padding:24px;text-align:center}
+@media(max-width:900px){.perco-fight-body{grid-template-columns:1fr}.perco-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.perco-control,.perco-fight{padding:14px}.perco-tabs{gap:15px}.perco-fight-head{align-items:flex-start}.perco-duration{font-size:19px}.perco-fields,.perco-editor-teams{grid-template-columns:1fr}.perco-teams{grid-template-columns:1fr 1fr}.perco-team{padding:9px}.perco-stats article{padding:12px}.perco-stats strong{font-size:24px}}
+
+.perco-control:not(:has(.perco-tabs)){padding-bottom:18px}
+.perco-editor .perco-guild-warning{color:#fde68a}
+.perco-editor .perco-guild-suggested{color:#86efac}
+.perco-editor .perco-alert p{margin:8px 0}
+
+/* V0.15.5 - Edition individuelle des combattants */
+.perco-editor-teams{align-items:start;gap:14px}
+.perco-player-panel{min-width:0;background:#14232e;border:1px solid var(--pc-line);border-radius:11px;padding:14px;display:grid;gap:12px}
+.perco-player-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.perco-player-panel-head h4{font-size:15px;margin:0;color:var(--pc-ink)}
+.perco-player-count{color:var(--pc-accent);background:#294653;border-radius:20px;min-width:26px;padding:3px 8px;text-align:center;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.perco-player-list{display:grid;gap:10px}
+.perco-player-row{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.perco-player-entry{flex:1;min-width:0;display:grid;gap:5px}
+.perco-editor .perco-player-entry input{padding:10px 12px;border-radius:7px;background:#203642;font-size:14px;min-height:40px}
+.perco-player-match{display:flex;align-items:flex-start;gap:6px;min-width:0;font-size:12px;line-height:1.35;overflow-wrap:anywhere;padding:0 2px}
+.perco-player-match.recognized{color:#86efac}
+.perco-player-match.unrecognized{color:#fde68a}
+.perco-player-match>span:first-child{width:12px;text-align:center;font-weight:700;flex-shrink:0}
+.perco-editor .perco-player-remove{background:#382832;border:1px solid #6b3c48;color:#fecaca;flex-shrink:0;width:38px;height:40px;padding:0;display:grid;place-items:center;font-size:22px;font-weight:500;line-height:1;border-radius:7px}
+.perco-editor .perco-player-remove:hover:not(:disabled){background:#542d38}
+.perco-editor .perco-player-add{border:1px dashed #52717e;color:var(--pc-accent);background:transparent;text-align:center;min-height:36px;font-size:13px;width:100%;border-radius:7px}
+.perco-editor .perco-player-add:hover:not(:disabled){background:#203642}
+.perco-player-panel .perco-guild-warning{color:#fde68a;font-size:12px}

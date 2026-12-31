@@ -16,3 +16,90 @@ button:hover{filter:brightness(1.08)}button:focus-visible,input:focus-visible,se
 
 /* V0.12 */
 .shell aside{overflow:visible;padding:0;display:block}.shell aside .side-scroll{height:100%;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;padding:25px}.shell.collapsed aside .side-scroll{padding:12px}.shell aside .collapse{position:absolute;z-index:5;top:14px;right:0;transform:translateX(50%);width:28px;height:28px;padding:0;margin:0;border:1px solid #52717e;border-radius:50%;background:#294653;color:#B2DFEB;display:flex;align-items:center;justify-content:center}.shell aside .collapse:hover{background:#466574}.shell aside .side-scroll>.crest{flex-shrink:0}.shell aside .side-account{flex-shrink:0}@media(max-width:700px){.shell aside{position:relative}.shell aside .side-scroll{height:auto;overflow:visible;padding:15px}.shell aside .collapse{right:12px;transform:none}.shell.collapsed aside .side-scroll{padding:12px 45px 12px 12px}}
+
+/* V0.15.2 - Ecran de chargement */
+
+.olympus-loading {
+    min-height: 100vh;
+    min-height: 100svh;
+    max-width: none;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding: 24px;
+    background: radial-gradient(
+        ellipse at center,
+        #203642 0%,
+        #101B24 65%
+    );
+}
+
+.olympus-loading-content {
+    width: min(320px, 100%);
+}
+
+.loading-crest {
+    width: 130px;
+    height: 130px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 24px #B2DFEB45);
+    animation: olympus-glow 2.5s ease-in-out infinite;
+}
+
+.olympus-loading h1 {
+    font-size: 32px;
+    letter-spacing: 8px;
+    margin: 22px 0 4px;
+}
+
+.olympus-loading small {
+    font-size: 11px;
+    letter-spacing: 3px;
+}
+
+.loading-track {
+    height: 4px;
+    width: 220px;
+    max-width: 100%;
+    margin: 32px auto 16px;
+    border-radius: 10px;
+    background: #294653;
+    overflow: hidden;
+}
+
+.loading-bar {
+    width: 35%;
+    height: 100%;
+    border-radius: 10px;
+    background: #B2DFEB;
+    box-shadow: 0 0 12px #B2DFEB;
+    animation: olympus-progress 1.5s ease-in-out infinite;
+}
+
+.olympus-loading p {
+    color: #9DBBC6;
+    font-size: 13px;
+}
+
+@keyframes olympus-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+}
+
+@keyframes olympus-glow {
+    0%, 100% {
+        filter: drop-shadow(0 0 15px #B2DFEB30);
+    }
+    50% {
+        filter: drop-shadow(0 0 30px #B2DFEB70);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-crest, .loading-bar {
+        animation: none;
+    }
+    .loading-bar {
+        margin: auto;
+    }
+}
