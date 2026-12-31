@@ -138,7 +138,7 @@ async function financial(d,s) {
 }
 
 export async function GET(req) {
-    let s = session(req);
+    let s = await session(req);
 
     if (!s) {
         return json({ error: 'Connexion requise' }, 401);
@@ -182,7 +182,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-    let s = session(req);
+    let s = await session(req);
 
     if (!s) {
         return json({ error: 'Connexion requise' }, 401);
