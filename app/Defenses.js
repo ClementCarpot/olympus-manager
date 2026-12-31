@@ -154,11 +154,46 @@ export default function Defenses({staff}){
   }
   const change=(k,v)=>{X(null);E('');F(x=>{const updated={...x,[k]:v};if(k==='guild')updated.guildManual=true;if(k==='defenders'&&!updated.guildManual)updated.guild=inferGuild(v,data?.characters).guild;return updated})};
   const listed=tab==='pending'?pending:fights;
+  const activeMonth=month||data?.months?.[0]?.month||'';
+  const publishedMonths=[...new Set(
+    (data?.months||[]).map(x=>x.month)
+  )].sort().reverse();
+
+  const monthIndex=publishedMonths.indexOf(activeMonth);
+
+  function shiftMonth(m,step){
+    const [y,n]=m.split('-').map(Number);
+    return new Date(Date.UTC(y,n-1+step,1))
+      .toISOString().slice(0,7);
+  }
+
+  const previousMonth=staff
+    ? (activeMonth>'2000-01'?shiftMonth(activeMonth,-1):'')
+    : (monthIndex>=0?publishedMonths[monthIndex+1]||'':'');
+
+  const nextMonth=staff
+    ? (activeMonth<currentMonth()&&activeMonth?shiftMonth(activeMonth,1):'')
+    : (monthIndex>0?publishedMonths[monthIndex-1]:'');
+
   return <div className="perco-page">
-    <article className="perco-control"><div className="perco-control-top"><div className="perco-period">
-      <span className="perco-period-title">{monthLabel(month||data?.months?.[0]?.month)||'Classements'}</span>
-      {staff?<input aria-label="Mois" type="month" max={currentMonth()} value={month} onChange={e=>M(e.target.value)} disabled={busy}/>:<select aria-label="Classement publié" value={month||data?.months?.[0]?.month||''} onChange={e=>M(e.target.value)}>{!data?.months?.length&&<option value="">Aucun mois publié</option>}{asList(data?.months).map(m=><option key={m.month} value={m.month}>{monthLabel(m.month)}</option>)}</select>}
-    </div>{staff&&data&&<div className="perco-visibility"><span>{data.published?'Classement publié et verrouillé':'Classement privé · Staff uniquement'}</span>{!data.published&&month<currentMonth()&&<button disabled={busy||pending.length>0||approved.length===0} onClick={()=>{if(window.confirm('Publier définitivement le classement de '+monthLabel(month)+' ?'))post({action:'publish'})}}>Publier le classement</button>}</div>}</div>
+    <article className="perco-control"><div className="perco-control-top">
+<div className="perco-period month-nav">
+  <button
+    aria-label="Mois précédent"
+    disabled={busy||!previousMonth}
+    onClick={()=>M(previousMonth)}
+  >‹</button>
+
+  <strong className="perco-period-title">
+    {monthLabel(activeMonth)||'Aucun mois publié'}
+  </strong>
+
+  <button
+    aria-label="Mois suivant"
+    disabled={busy||!nextMonth}
+    onClick={()=>M(nextMonth)}
+  >›</button>
+</div>{staff&&data&&<div className="perco-visibility"><span>{data.published?'Classement publié et verrouillé':'Classement privé · Staff uniquement'}</span>{!data.published&&month<currentMonth()&&<button disabled={busy||pending.length>0||approved.length===0} onClick={()=>{if(window.confirm('Publier définitivement le classement de '+monthLabel(month)+' ?'))post({action:'publish'})}}>Publier le classement</button>}</div>}</div>
       {staff&&<nav aria-label="Défenses de percepteurs" className="perco-tabs">{[['ranking','Classement'],['pending','À valider'],['history','Historique']].map(([key,title])=><button key={key} className={tab===key?'selected':''} aria-current={tab===key?'page':undefined} disabled={busy} onClick={()=>{T(key);F(null);X(null);E('')}}>{title}{key==='pending'&&<span>{pending.length}</span>}</button>)}</nav>}
     </article>
     {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="notice" role="status">{notice}</p>}
