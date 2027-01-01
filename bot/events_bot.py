@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -19,6 +20,7 @@ ROLES={1544664724489117747,1544664724480983053}
 WEB='https://olympus-boune.fr/evenements'
 PREFIX='olympus-event:'
 STATE=Path(__file__).resolve().parent/'event-discord-receipts.json'
+CLASS_LABELS={'cra':'Crâ','ecaflip':'Ecaflip','eniripsa':'Eniripsa','enutrof':'Enutrof','feca':'Féca','iop':'Iop','osamodas':'Osamodas','pandawa':'Pandawa','sacrieur':'Sacrieur','sadida':'Sadida','sram':'Sram','xelor':'Xélor'}
 ANSWERS={'yes':'Inscription enregistrée.','no':'Refus enregistré.','maybe':'Réponse enregistrée : peut-être.','wait':'Tu es en liste d’attente.','remove':'Réponse retirée.'}
 
 class APIError(Exception):
@@ -43,12 +45,31 @@ def epoch(t):
 def safe(value):
     return discord.utils.escape_mentions(discord.utils.escape_markdown(str(value)))
 
+def safe_description(value):
+    # Markdown belongs in the description; names and titles remain escaped.
+    # send/edit also use AllowedMentions.none() to suppress notifications.
+    return discord.utils.escape_mentions(str(value))
+
+def format_event_description(title, description):
+    """One large event title; smaller description headings, including legacy Markdown."""
+    title = safe(' '.join(str(title).split()))[:256]
+    lines = safe_description(description or '').splitlines()
+    in_code = False
+    for i, line in enumerate(lines):
+        if re.match(r'^\s{0,3}`{3,}', line):
+            in_code = not in_code
+        elif not in_code:
+            # Discord supports headings # to ###; reserve the largest for the event.
+            lines[i] = re.sub(r'^\s{0,3}#{1,3}[ \t]+(?=\S)', '### ', line)
+    body = '\n'.join(lines).strip()
+    return '# ' + title + ('\n\n' + body if body else '')
+
 def render(e):
     marker='Olympus Manager · Événement #'+str(e['id'])
     cancelled=e['status']=='cancelled'
     closed=cancelled or epoch(e['starts_at'])<=dt.datetime.now(dt.timezone.utc).timestamp()
     title=('Annulé · ' if cancelled else '')+e['title']
-    embed=discord.Embed(title=safe(title)[:256],description=safe(e['description'])[:3000] or None,
+    embed=discord.Embed(description=format_event_description(title,e['description'])[:3000],
                         color=0xd27d7d if cancelled else 0xb2dfeb)
     embed.add_field(name='Date et heure',value=f"<t:{epoch(e['starts_at'])}:F> – <t:{epoch(e['ends_at'])}:t>\n<t:{epoch(e['starts_at'])}:R>",inline=False)
     participants=e['replies']
@@ -56,7 +77,7 @@ def render(e):
         group=[r for r in participants if r['answer']==answer]
         if answer=='wait' and not group: continue
         count=f"{len(group)}/{e['capacity'] or '∞'}" if answer=='yes' else str(len(group))
-        lines=[safe(r['name']) + (' · '+safe(r['class']) if r.get('class') else '') for r in group]
+        lines=[safe(r['name']) + (' · '+safe(CLASS_LABELS.get(r.get('class'),'À définir')) if answer in ('yes','wait') else '') for r in group]
         # Bound entire embed, never split a name. Full lists remain available on site.
         shown=[];size=0
         for line in lines:
@@ -64,16 +85,105 @@ def render(e):
             shown.append(line);size+=len(line)+1
         if len(shown)<len(lines):shown.append(f"… +{len(lines)-len(shown)} sur le site")
         embed.add_field(name=label+' ('+count+')',value='\n'.join(shown) or '—',inline=True)
-    embed.set_footer(text=marker+' · Organisé par '+str(e['organizer'])[:80])
+    counts={}
+    for r in participants:
+        if r['answer']=='yes':
+            label=CLASS_LABELS.get(r.get('class'),'À définir')
+            counts[label]=counts.get(label,0)+1
+    if counts:
+        order=sorted(counts,key=lambda label:(label=='À définir',-counts[label],label))
+        embed.add_field(name='Composition de l’équipe',value=' · '.join(f'{counts[label]}× {label}' for label in order),inline=False)
+    series=(' · Série permanente' if e.get('series_count') is None else ' · Sortie '+str(e['series_index'])+'/'+str(e['series_count'])) if e.get('series_id') else ''
+    embed.set_footer(text=marker+' · Organisé par '+str(e['organizer'])[:80]+series)
     view=discord.ui.View(timeout=None)
     if not closed:
-        for answer,label,style in [('yes','Participer',discord.ButtonStyle.success),('no','Refuser',discord.ButtonStyle.danger),('maybe','Peut-être',discord.ButtonStyle.secondary)]:
+        for answer,label,style in [('yes','Participer',discord.ButtonStyle.success),('no','Refuser',discord.ButtonStyle.danger),('maybe','Peut-être',discord.ButtonStyle.secondary),('character','Personnage',discord.ButtonStyle.primary)]:
             view.add_item(discord.ui.Button(label=label,style=style,custom_id=PREFIX+str(e['id'])+':'+answer))
     view.add_item(discord.ui.Button(label='Voir sur Olympus',url=WEB))
     # Global Discord embed cap: description is bounded so that four lists can fit.
     if len(embed)>5900:
         embed.description=(embed.description or '')[:max(0,len(embed.description or '')-(len(embed)-5900))]
     return embed,view,marker
+
+def member_allowed(interaction):
+    return (interaction.guild_id==GUILD and interaction.channel_id in {CHANNEL,OLD_CHANNEL}
+            and isinstance(interaction.user,discord.Member)
+            and any(r.id in ROLES for r in interaction.user.roles))
+
+class CharacterView(discord.ui.View):
+    # The ephemeral select is a short-lived view; public buttons keep their
+    # stable IDs and work after restart through the existing on_interaction.
+    def __init__(self,payload,mode,result,wake):
+        super().__init__(timeout=180)
+        self.payload=payload
+        self.mode=mode
+        self.characters=result.get('characters',[])
+        self.wake=wake
+        self.page=0
+        self.busy=False
+        self.selected=result.get('character_id')
+        if not any(c['id']==self.selected for c in self.characters):
+            self.selected=None
+        self.build()
+
+    def summary(self):
+        c=next((c for c in self.characters if c['id']==self.selected),None)
+        choice=safe(c['name'])+' — '+CLASS_LABELS.get(c['class'],'À définir') if c else 'À définir'
+        title='Modifier ton personnage' if self.mode=='change' else 'Participer à la sortie'
+        return '**'+title+'**\nPersonnage choisi : '+choice+'\nConfirme pour enregistrer. '+('Ta place est conservée.' if self.mode=='change' else 'La place est attribuée à la confirmation.')
+
+    async def interaction_check(self,interaction):
+        if str(interaction.user.id)==self.payload['user_id'] and member_allowed(interaction):
+            return True
+        await interaction.response.send_message('Ce menu ne t’est pas réservé.',ephemeral=True)
+        return False
+
+    def build(self):
+        self.clear_items()
+        start=self.page*24
+        page=self.characters[start:start+24]
+        opts=[discord.SelectOption(label='À définir',value='none',default=self.selected is None)]
+        opts.extend(discord.SelectOption(label=c['name'][:100],description=CLASS_LABELS.get(c['class'],'À définir'),value=str(c['id']),default=c['id']==self.selected) for c in page)
+        select=discord.ui.Select(placeholder='Choisir un personnage',options=opts,row=0)
+        async def choose(interaction):
+            if self.busy:
+                await interaction.response.send_message('Enregistrement en cours.',ephemeral=True);return
+            self.selected=None if select.values[0]=='none' else int(select.values[0])
+            self.build()
+            await interaction.response.edit_message(content=self.summary(),view=self,allowed_mentions=discord.AllowedMentions.none())
+        select.callback=choose
+        self.add_item(select)
+        confirm=discord.ui.Button(label='Confirmer le changement' if self.mode=='change' else 'Confirmer ma participation',style=discord.ButtonStyle.success,row=1)
+        async def submit(interaction):
+            if self.busy:
+                await interaction.response.send_message('Enregistrement en cours.',ephemeral=True);return
+            self.busy=True
+            try:
+                await interaction.response.defer()
+                data=await asyncio.to_thread(call,{**self.payload,'action':'character' if self.mode=='change' else 'reply','answer':'yes','character_id':self.selected})
+                self.wake.set()
+                await interaction.edit_original_response(content='Personnage modifié.' if data.get('character_changed') else ANSWERS.get(data.get('answer'),'Réponse enregistrée.'),view=None,allowed_mentions=discord.AllowedMentions.none())
+                self.stop()
+            except APIError as exc:
+                await interaction.edit_original_response(content=safe(str(exc)[:300]),view=self,allowed_mentions=discord.AllowedMentions.none())
+            except Exception:
+                if interaction.response.is_done():
+                    await interaction.edit_original_response(content='Service temporairement indisponible, réessaie.',view=self)
+            finally:
+                self.busy=False
+        confirm.callback=submit
+        self.add_item(confirm)
+        if len(self.characters)>24:
+            for delta,label,disabled in [(-1,'Précédent',self.page==0),(1,'Suivant',start+24>=len(self.characters))]:
+                button=discord.ui.Button(label=label,style=discord.ButtonStyle.secondary,disabled=disabled,row=1)
+                async def navigate(interaction,step=delta):
+                    if self.busy:
+                        await interaction.response.send_message('Enregistrement en cours.',ephemeral=True);return
+                    self.page+=step
+                    self.build()
+                    await interaction.response.edit_message(content=self.summary(),view=self,allowed_mentions=discord.AllowedMentions.none())
+                button.callback=navigate
+                self.add_item(button)
 
 def receipts():
     if not STATE.exists():return {}
@@ -153,13 +263,22 @@ def install(client):
         if not custom.startswith(PREFIX):return
         if interaction.guild_id!=GUILD or interaction.channel_id not in {CHANNEL,OLD_CHANNEL} or not interaction.message or interaction.message.author.id!=client.user.id:
             return
-        if not isinstance(interaction.user,discord.Member) or not any(r.id in ROLES for r in interaction.user.roles):
+        if not member_allowed(interaction):
             await interaction.response.send_message('Accès réservé aux membres Olympus.',ephemeral=True);return
         parts=custom.split(':')
-        if len(parts)!=3 or not parts[1].isdigit() or parts[2] not in ANSWERS:return
+        if len(parts)!=3 or not parts[1].isdigit() or parts[2] not in {*ANSWERS,'character'}:return
         try:
             await interaction.response.defer(ephemeral=True,thinking=True)
-            data=await asyncio.to_thread(call,{'action':'reply','id':parts[1],'message_id':str(interaction.message.id),'channel_id':str(interaction.channel_id),'user_id':str(interaction.user.id),'answer':parts[2]})
+            payload={'id':parts[1],'message_id':str(interaction.message.id),'channel_id':str(interaction.channel_id),'user_id':str(interaction.user.id)}
+            if parts[2] in ('yes','character'):
+                mode='change' if parts[2]=='character' else 'join'
+                result=await asyncio.to_thread(call,{**payload,'action':'characters','mode':mode})
+                # Clicking Participer again must never requeue an existing participant.
+                if result.get('answer') in ('yes','wait'):mode='change'
+                view=CharacterView(payload,mode,result,wake)
+                await interaction.followup.send(view.summary(),view=view,ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
+                return
+            data=await asyncio.to_thread(call,{**payload,'action':'reply','answer':parts[2]})
             wake.set()
             await interaction.followup.send(ANSWERS.get(data.get('answer'),'Réponse enregistrée.'),ephemeral=True)
         except APIError as exc:

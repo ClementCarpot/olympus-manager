@@ -5,12 +5,12 @@ import {schedule,publicationTime} from '../../event-recurrence.mjs';
 import {lockSeries,updateFutureSeries} from '../../events-series';
 import {fields,validUuid,validId} from '../../events-rules.mjs';
 import {decodeImage} from '../../event-image';
-import {json,fail,errorResponse,transaction,listEvents,lockEvent,ensureOpen,promote,reply} from '../../events-store';
+import {json,fail,errorResponse,transaction,listEvents,lockEvent,ensureOpen,promote,reply,charactersFor,chosenCharacter,changeCharacter} from '../../events-store';
 export const dynamic='force-dynamic';
 export async function GET(req){
  try{const s=await session(req);if(!s)return json({error:'Connexion requise'},401);
  const events=await listEvents(pool,"WHERE e.starts_at>=now()-interval '90 days' ORDER BY (e.status='open' AND e.starts_at>now()) DESC, CASE WHEN e.status='open' AND e.starts_at>now() THEN e.starts_at END ASC, e.starts_at DESC LIMIT 300");
- return json({me:s.id,role:s.role,events:events.map(({request_id,...e})=>e)});
+ return json({me:s.id,role:s.role,characters:await charactersFor(pool,s.id),events:events.map(({request_id,...e})=>e)});
  }catch(e){return errorResponse(e)}
 }
 export async function POST(req){
@@ -42,15 +42,16 @@ export async function POST(req){
    }
    if(permanent){
     await db.query(`INSERT INTO guild_event_series(id,owner_id,title,category,description,capacity,image,recurrence,anchor_at,anchor_index,duration_ms,next_index,generate_at,auto_join)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,$10,2,$9,$11)`,[d.request_id,s.id,args[0],args[1],args[2],args[5],selectedImage,repeat,args[3],Date.parse(args[4])-Date.parse(args[3]),d.auto_join===true]);
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,$10,2,$9,$11)`,[d.request_id,s.id,args[0],args[1],args[2],args[5],selectedImage,repeat,args[3],Date.parse(args[4])-Date.parse(args[3]),false]);
    }
+   const autoChoice=repeat==='none'&&d.auto_join===true?await chosenCharacter(db,s.id,d.character_id??null):null;
    const ids=[];
    for(let i=0;i<occurrences.length;i++){
     const o=occurrences[i],series=permanent||occurrences.length>1;
     const id=(await db.query(`INSERT INTO guild_events(owner_id,request_id,title,category,description,starts_at,ends_at,capacity,image,image_version,series_id,series_index,series_count,recurrence,publish_at)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $9::bytea IS NULL THEN 0 ELSE 1 END,$10,$11,$12,$13,$14) RETURNING id`,
      [s.id,i===0?d.request_id:randomUUID(),args[0],args[1],args[2],o.starts_at,o.ends_at,args[5],selectedImage,series?d.request_id:null,series?i+1:null,series&&!permanent?occurrences.length:null,series?repeat:null,o.publish_at])).rows[0].id;
-    if(d.auto_join===true)await db.query("INSERT INTO guild_event_rsvps(event_id,user_id,answer) VALUES($1,$2,'yes')",[id,s.id]);
+    if(autoChoice)await db.query("INSERT INTO guild_event_rsvps(event_id,user_id,answer,character_id,character_name,character_class) VALUES($1,$2,'yes',$3,$4,$5)",[id,s.id,...autoChoice]);
     ids.push(id);
    }
    return {id:ids[0],count:ids.length,permanent};
@@ -60,14 +61,23 @@ export async function POST(req){
   const locked=await lockSeries(db,d.id,s);
   if(d.action==='editSeries'){
    let args;try{args=fields(d)}catch(e){fail(e.message)}
-   return updateFutureSeries(db,locked,args,image,d.auto_join);
+   return updateFutureSeries(db,locked,args,image);
   }
   if(locked.template)await db.query('UPDATE guild_event_series SET active=false WHERE id=$1',[locked.source.series_id]);
   if(locked.events.length)await db.query("UPDATE guild_events SET status='cancelled',version=version+1 WHERE id=ANY($1::bigint[])",[locked.events.map(x=>x.id)]);
   return {ok:true,cancelled:locked.events.length,series_stopped:!!locked.template};
  }
+ // Only staff can permanently remove an occurrence from the history.
+ if(d.action==='delete'){
+  if(s.role!=='staff')fail('Accès refusé.',403);
+  const e=await lockEvent(db,d.id);
+  const removed=await db.query("DELETE FROM guild_events WHERE id=$1 AND (status='cancelled' OR starts_at<=now()) RETURNING id",[e.id]);
+  if(!removed.rowCount)fail('Seuls les événements passés ou annulés peuvent être supprimés.',409);
+  return {ok:true,deleted:true,id:removed.rows[0].id};
+ }
  const e=await lockEvent(db,d.id);
- if(d.action==='reply')return {answer:await reply(db,e,s.id,d.answer)};
+ if(d.action==='reply')return {answer:await reply(db,e,s.id,d.answer,d.character_id)};
+ if(d.action==='character')return changeCharacter(db,e,s.id,d.character_id);
  if(s.role!=='staff'&&s.id!==e.owner_id)fail('Accès refusé.',403);
  ensureOpen(e);
  if(d.action==='cancel'){await db.query("UPDATE guild_events SET status='cancelled',version=version+1 WHERE id=$1",[e.id]);return {ok:true}}

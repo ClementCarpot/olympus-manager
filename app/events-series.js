@@ -10,10 +10,10 @@ export async function materializeSeries(){
   ORDER BY s.generate_at,s.id LIMIT 20 FOR UPDATE OF s SKIP LOCKED`)).rows;
   for(const s of series){
    const o=nextFutureSlot(s);
-   const id=(await db.query(`INSERT INTO guild_events(owner_id,request_id,title,category,description,starts_at,ends_at,capacity,image,image_version,series_id,series_index,recurrence,publish_at)
+   await db.query(`INSERT INTO guild_events(owner_id,request_id,title,category,description,starts_at,ends_at,capacity,image,image_version,series_id,series_index,recurrence,publish_at)
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $9::bytea IS NULL THEN 0 ELSE 1 END,$10,$11,$12,$13) RETURNING id`,
-   [s.owner_id,randomUUID(),s.title,s.category,s.description,o.starts_at,o.ends_at,s.capacity,s.image,s.id,o.index,s.recurrence,o.publish_at])).rows[0].id;
-   if(s.auto_join===true)await db.query("INSERT INTO guild_event_rsvps(event_id,user_id,answer) VALUES($1,$2,'yes')",[id,s.owner_id]);
+   [s.owner_id,randomUUID(),s.title,s.category,s.description,o.starts_at,o.ends_at,s.capacity,s.image,s.id,o.index,s.recurrence,o.publish_at]);
+   // No automatic RSVP for recurrent outings, including existing templates.
    await db.query('UPDATE guild_event_series SET next_index=$2,generate_at=$3 WHERE id=$1',[s.id,o.index+1,o.starts_at]);
   }
   return series.length;
@@ -29,7 +29,7 @@ export async function lockSeries(db,id,session){
  const events=(await db.query("SELECT id,series_index,discord_message_id,starts_at,ends_at FROM guild_events WHERE series_id=$1 AND status='open' AND starts_at>now() ORDER BY id FOR UPDATE",[source.series_id])).rows;
  return {source,template,events};
 }
-export async function updateFutureSeries(db,locked,args,image,autoJoin){
+export async function updateFutureSeries(db,locked,args,image){
  const {source,template,events}=locked,selected=events.find(e=>e.id===source.id);
  if(!selected)fail('La sortie sélectionnée n’est plus à venir.',409);
  if(template&&!template.active)fail('Cette série est arrêtée.',409);
@@ -59,7 +59,7 @@ export async function updateFutureSeries(db,locked,args,image,autoJoin){
   try{generateAt=occurrenceAt(start,source.recurrence,last-source.series_index)}catch{}
   await db.query(`UPDATE guild_event_series SET title=$2,category=$3,description=$4,capacity=$5,anchor_at=$6,anchor_index=$7,duration_ms=$8,next_index=$9,generate_at=$10 WHERE id=$1`,
    [source.series_id,args[0],args[1],args[2],args[5],start,source.series_index,duration,nextIndex,new Date(generateAt).toISOString()]);
-  if(autoJoin!==undefined)await db.query('UPDATE guild_event_series SET auto_join=$2 WHERE id=$1',[source.series_id,autoJoin]);
+  await db.query('UPDATE guild_event_series SET auto_join=false WHERE id=$1',[source.series_id]);
   // Adopting the selected occurrence's existing illustration is intuitive even if previously overridden.
   if(image===undefined)await db.query('UPDATE guild_event_series SET image=(SELECT image FROM guild_events WHERE id=$2) WHERE id=$1',[source.series_id,source.id]);
   else await db.query('UPDATE guild_event_series SET image=$2 WHERE id=$1',[source.series_id,image]);

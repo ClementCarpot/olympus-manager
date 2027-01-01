@@ -2,7 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {pool} from '../../profiles';
 import {materializeSeries} from '../../events-series';
 import {validId,validDiscordId} from '../../events-rules.mjs';
-import {json,fail,errorResponse,transaction,listEvents,lockEvent,reply} from '../../events-store';
+import {json,fail,errorResponse,transaction,listEvents,lockEvent,reply,characterOptions,changeCharacter} from '../../events-store';
 export const dynamic='force-dynamic';
 const CHANNEL='1544664725940478006',OLD_CHANNEL='1549219214730993674';
 function authorized(req){const key=process.env.EVENTS_BOT_KEY||'';const value=req.headers.get('authorization')||'';if(!/^[a-f0-9]{64}$/.test(key)||!/^Bearer [a-f0-9]{64}$/.test(value))return false;return timingSafeEqual(Buffer.from(key),Buffer.from(value.slice(7)))}
@@ -24,11 +24,13 @@ export async function POST(req){
     WHERE id=$1 AND version>=$3::bigint AND (discord_message_id IS NULL OR (discord_message_id=$2 AND discord_channel_id=$4)) AND (discord_channel_id IS NULL OR discord_channel_id=$4)`,[d.id,d.message_id,d.version,d.channel_id]);
   if(!r.rowCount)fail('Accusé de réception refusé.',409);return json({ok:true});
  }
- if(d.action==='reply')return json(await transaction(async db=>{
+ if(['reply','characters','character'].includes(d.action))return json(await transaction(async db=>{
   if(!validDiscordId(d.user_id)||!validDiscordId(d.message_id))fail('Réponse invalide.');
   const e=await lockEvent(db,d.id);
   if(e.discord_message_id!==d.message_id||e.discord_channel_id!==d.channel_id)fail('Message inconnu.',403);
-  return {answer:await reply(db,e,d.user_id,d.answer)};
+  if(d.action==='characters')return characterOptions(db,e,d.user_id,d.mode);
+  if(d.action==='character')return changeCharacter(db,e,d.user_id,d.character_id);
+  return {answer:await reply(db,e,d.user_id,d.answer,d.character_id)};
  }));
  fail('Action invalide.');
  }catch(e){return errorResponse(e)}
