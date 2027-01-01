@@ -1,0 +1,34 @@
+import {timingSafeEqual} from 'node:crypto';
+import {pool} from '../../profiles';
+import {validId,validDiscordId} from '../../events-rules.mjs';
+import {json,fail,errorResponse,transaction,listEvents,lockEvent,reply} from '../../events-store';
+export const dynamic='force-dynamic';
+const CHANNEL='1544664725940478006',OLD_CHANNEL='1549219214730993674';
+function authorized(req){const key=process.env.EVENTS_BOT_KEY||'';const value=req.headers.get('authorization')||'';if(!/^[a-f0-9]{64}$/.test(key)||!/^Bearer [a-f0-9]{64}$/.test(value))return false;return timingSafeEqual(Buffer.from(key),Buffer.from(value.slice(7)))}
+export async function POST(req){
+ if(!authorized(req))return json({error:'Accès refusé'},403);
+ try{
+ const raw=await req.text();if(Buffer.byteLength(raw)>4000)fail('Requête trop volumineuse.',413);
+ let d;try{d=JSON.parse(raw)}catch{fail('Requête invalide.')}if(!d||typeof d!=='object')fail('Requête invalide.');
+ if(d.action==='pending')return json({events:await listEvents(pool,"WHERE e.version>e.synced_version AND (e.discord_message_id IS NOT NULL OR (e.status='open' AND e.starts_at>now())) ORDER BY e.id LIMIT 20")});
+ if(d.action==='image'){
+  if(!validId(d.id)||!validId(d.image_version))fail('Image invalide.');
+  const r=(await pool.query('SELECT image FROM guild_events WHERE id=$1 AND image_version=$2 AND image IS NOT NULL',[d.id,d.image_version])).rows[0];
+  if(!r)fail('Image introuvable ou modifiée.',404);
+  return json({image:r.image.toString('base64')});
+ }
+ if(d.action==='ack'){
+  if(!validId(d.id)||!validId(d.version)||!validDiscordId(d.message_id)||![CHANNEL,OLD_CHANNEL].includes(d.channel_id))fail('Accusé de réception invalide.');
+  const r=await pool.query(`UPDATE guild_events SET discord_message_id=$2,synced_version=GREATEST(synced_version,$3::bigint),discord_channel_id=$4
+    WHERE id=$1 AND version>=$3::bigint AND (discord_message_id IS NULL OR (discord_message_id=$2 AND discord_channel_id=$4)) AND (discord_channel_id IS NULL OR discord_channel_id=$4)`,[d.id,d.message_id,d.version,d.channel_id]);
+  if(!r.rowCount)fail('Accusé de réception refusé.',409);return json({ok:true});
+ }
+ if(d.action==='reply')return json(await transaction(async db=>{
+  if(!validDiscordId(d.user_id)||!validDiscordId(d.message_id))fail('Réponse invalide.');
+  const e=await lockEvent(db,d.id);
+  if(e.discord_message_id!==d.message_id||e.discord_channel_id!==d.channel_id)fail('Message inconnu.',403);
+  return {answer:await reply(db,e,d.user_id,d.answer)};
+ }));
+ fail('Action invalide.');
+ }catch(e){return errorResponse(e)}
+}

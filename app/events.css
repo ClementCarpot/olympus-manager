@@ -1,0 +1,75 @@
+.events-page{display:grid;gap:16px;--ev-line:#294653;--ev-muted:#9dbbc6;--ev-accent:#b2dfeb}
+.events-page article{margin:0;border-color:var(--ev-line)}
+.event-toolbar,.event-card-head,.event-foot,.event-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.event-toolbar nav{display:flex;gap:16px;flex-wrap:wrap}
+.event-toolbar nav button{border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--ev-muted);background:transparent;padding:10px 0}
+.event-toolbar nav button.selected{border-color:var(--ev-accent);color:var(--ev-accent)}
+.event-toolbar nav small{background:#294653;border-radius:20px;padding:2px 6px;margin-left:6px}
+.event-card{padding:20px}
+.event-card-title{min-width:0;overflow-wrap:anywhere}
+.event-card-title h3{margin:6px 0 0;font-size:23px}
+.event-badge{border-radius:20px;padding:6px 10px;font-weight:650;font-size:12px;background:#294653;color:var(--ev-accent)}
+.event-badge.active{color:#86efac;background:#163b32}.event-badge.cancelled{color:#fecaca;background:#482c35}
+.event-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0}
+.event-details>div{background:#14232e;border:1px solid var(--ev-line);border-radius:10px;padding:12px;display:grid;gap:5px}
+.event-details strong{overflow-wrap:anywhere}
+.events-page progress{height:5px}
+.event-description{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:10px 0}
+.event-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.event-group{background:#14232e;border:1px solid var(--ev-line);border-radius:10px;padding:12px;min-width:0}
+.event-group-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+.event-group-head span{font-variant-numeric:tabular-nums;color:var(--ev-muted)}
+.event-group.yes .event-group-head strong{color:#86efac}.event-group.no .event-group-head strong{color:#fecaca}.event-group.maybe .event-group-head strong,.event-group.wait .event-group-head strong{color:#fde68a}
+.event-group ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.event-group li{display:grid;gap:3px;overflow-wrap:anywhere;padding-top:6px;border-top:1px solid var(--ev-line)}
+.event-group li small{font-size:11px}
+.event-foot{border-top:1px solid var(--ev-line);padding-top:14px}
+.event-actions{justify-content:flex-start;gap:8px}
+.event-actions a{color:var(--ev-accent);text-decoration:none;font-size:13px}
+.event-actions .chosen{background:#294653;color:#b2dfeb;border-color:#b2dfeb}
+.event-editor h3{margin:0}
+.event-editor form{display:grid;gap:14px}
+.event-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.event-editor label{display:grid;gap:6px;margin:0;color:var(--ev-muted);min-width:0}
+.event-editor input,.event-editor select,.event-editor textarea{width:100%;min-width:0;font:inherit;color:#fff}
+.event-editor textarea{background:#203642;border:1px solid #466574;border-radius:8px;padding:12px;resize:vertical}
+.event-empty{text-align:center;color:var(--ev-muted);padding:30px}
+@media(max-width:700px){.event-details{grid-template-columns:1fr}.event-form-grid{grid-template-columns:1fr}.event-card{padding:14px}.event-toolbar{gap:15px}.event-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.event-illustration{display:block;width:100%;max-height:340px;object-fit:contain;background:#14232e;border:1px solid var(--ev-line);border-radius:12px;margin:12px 0}
+.event-image-editor{display:grid;gap:8px;padding:14px;border:1px dashed #466574;border-radius:12px;background:#14232e}
+.event-image-editor input[type=file]{padding:10px;border:1px solid var(--ev-line);border-radius:8px;cursor:pointer;background:#203642}
+.event-image-editor input::file-selector-button{background:#b2dfeb;color:#14232e;border:0;border-radius:6px;padding:8px 12px;margin-right:10px;cursor:pointer;font:inherit}
+.event-image-editor button{justify-self:start}
+
+/* Calendrier de sortie – thème Olympus, sans sélecteur natif du navigateur. */
+.event-datetime{position:relative;min-width:0;display:grid;gap:6px;align-content:start}
+.event-date-label{color:var(--ev-muted)}
+.event-datetime-fields{display:flex;align-items:stretch;gap:8px;min-width:0}
+.event-datetime .event-date-trigger{display:flex;align-items:center;text-align:left;gap:9px;min-width:0;flex:1;background:#203642;color:#e3f0f3;border:1px solid #466574;border-radius:8px;padding:10px;font:inherit;font-weight:500;line-height:1.3}
+.event-date-trigger span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.event-date-icon,.event-date-chevron{color:var(--ev-accent);font-size:18px;line-height:1;flex:none}
+.event-date-trigger.is-open,.event-date-trigger:hover{border-color:var(--ev-accent)}
+.event-clock{display:flex;align-items:center;gap:3px;flex:none;color:var(--ev-muted);font-weight:600}
+.event-clock select{width:auto;min-width:52px;padding:10px 6px;background:#203642;color:#fff;border:1px solid #466574;border-radius:8px;font-variant-numeric:tabular-nums;cursor:pointer}
+.event-clock option{background:#203642;color:#fff}
+.event-calendar{position:absolute;top:calc(100% + 8px);left:0;z-index:25;width:min(100%,330px);box-sizing:border-box;background:#192d39;border:1px solid #466574;border-radius:14px;padding:14px;box-shadow:0 12px 30px #081017b3;color:#e2eef2}
+.event-calendar-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.event-calendar-nav strong{font-size:14px;text-align:center}
+.event-calendar .event-calendar-nav button{background:#203642;color:var(--ev-accent);border:1px solid #466574;border-radius:8px;min-width:34px;height:34px;font-size:23px;line-height:1;padding:0}
+.event-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.event-weekday{color:var(--ev-muted);font-size:11px;padding:5px 0}
+.event-calendar .event-day{padding:0;min-width:0;aspect-ratio:1;display:grid;place-items:center;background:transparent;color:#e2eef2;border:1px solid transparent;border-radius:8px;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer}
+.event-calendar .event-day.today{border-color:#466574;color:var(--ev-accent)}
+.event-calendar .event-day:not(:disabled):hover{background:#294653;border-color:var(--ev-accent)}
+.event-calendar .event-day.selected,.event-calendar .event-day.selected:hover{background:#b2dfeb;color:#14232e;font-weight:750;border-color:#b2dfeb}
+.event-calendar button:disabled{opacity:.35;cursor:not-allowed}
+.event-calendar-foot{display:flex;justify-content:space-between;border-top:1px solid var(--ev-line);padding-top:10px;margin-top:12px;gap:6px}
+.event-calendar .event-calendar-foot button{background:transparent;color:var(--ev-accent);border:0;font:inherit;font-size:12px;padding:6px}
+.event-datetime button:focus-visible,.event-datetime select:focus-visible{outline:2px solid #b2dfeb;outline-offset:2px}
+@media(max-width:420px){.event-datetime-fields{flex-wrap:wrap}.event-datetime .event-date-trigger{flex-basis:100%}.event-clock{justify-content:flex-end;width:100%}.event-clock select{min-width:65px}.event-calendar{width:100%;padding:10px}}
+
+.events-page .event-editor{overflow:visible}
+.event-date-icon{display:inline-block;width:16px;height:15px;border:1.5px solid currentColor;border-radius:3px;position:relative}
+.event-date-icon::before{content:"";position:absolute;top:3px;left:0;right:0;border-top:1.5px solid currentColor}
+.event-date-icon::after{content:"";position:absolute;top:-3px;left:3px;width:7px;height:4px;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor}

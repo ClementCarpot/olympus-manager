@@ -70,9 +70,21 @@ absolue de sécurité.
 
 ## Version
 
-Version actuelle : 0.12.2
+Version actuelle : 0.16 Alpha 3
 
 ## Avertissement
 
 Olympus Manager est un projet communautaire indépendant,
 non affilié à Ankama ou Discord.
+
+
+## Nouveautes - V0.16 Alpha 3
+
+- Gestion des defenses de percepteurs avec analyse OCR.
+- Classements mensuels et validation par le staff.
+- Creation et gestion des evenements de guilde.
+- Publication automatique sur Discord.
+- Synchronisation des inscriptions et liste d'attente.
+- Illustrations personnalisees pour les evenements.
+- Calendrier personnalise.
+- Synchronisation acceleree entre Discord et le site.

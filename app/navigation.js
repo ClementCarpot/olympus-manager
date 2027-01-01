@@ -1,5 +1,5 @@
 export const routes = Object.freeze({
-  'Tableau de bord':'/', 'Annuaire':'/annuaire', 'Membres':'/membres', 'Défenses de percepteurs':'/defenses',
+  'Tableau de bord':'/', 'Annuaire':'/annuaire', 'Membres':'/membres', 'Défenses de percepteurs':'/defenses', 'Événements':'/evenements',
   'Cotisations':'/cotisations', 'Trésorerie':'/tresorerie',
   'Probabilités de drop':'/outils/probabilites', 'Rentabilité des donjons':'/outils/rentabilite', 'Mon profil':'/profil'
 });
