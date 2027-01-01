@@ -1,5 +1,6 @@
 import {timingSafeEqual} from 'node:crypto';
 import {pool} from '../../profiles';
+import {materializeSeries} from '../../events-series';
 import {validId,validDiscordId} from '../../events-rules.mjs';
 import {json,fail,errorResponse,transaction,listEvents,lockEvent,reply} from '../../events-store';
 export const dynamic='force-dynamic';
@@ -10,7 +11,7 @@ export async function POST(req){
  try{
  const raw=await req.text();if(Buffer.byteLength(raw)>4000)fail('Requête trop volumineuse.',413);
  let d;try{d=JSON.parse(raw)}catch{fail('Requête invalide.')}if(!d||typeof d!=='object')fail('Requête invalide.');
- if(d.action==='pending')return json({events:await listEvents(pool,"WHERE e.version>e.synced_version AND (e.discord_message_id IS NOT NULL OR (e.status='open' AND e.starts_at>now())) ORDER BY e.id LIMIT 20")});
+ if(d.action==='pending'){try{await materializeSeries()}catch(e){console.error('Generation de series differee:',e.code||e.name)}return json({events:await listEvents(pool,"WHERE e.version>e.synced_version AND (e.discord_message_id IS NOT NULL OR (e.status='open' AND e.starts_at>now() AND e.publish_at<=now())) ORDER BY e.id LIMIT 20")});}
  if(d.action==='image'){
   if(!validId(d.id)||!validId(d.image_version))fail('Image invalide.');
   const r=(await pool.query('SELECT image FROM guild_events WHERE id=$1 AND image_version=$2 AND image IS NOT NULL',[d.id,d.image_version])).rows[0];

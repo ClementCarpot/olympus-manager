@@ -70,7 +70,7 @@ absolue de sécurité.
 
 ## Version
 
-Version actuelle : 0.16 Alpha 3
+Version actuelle : 0.16 Alpha 4.2
 
 ## Avertissement
 
