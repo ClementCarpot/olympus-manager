@@ -25,3 +25,33 @@
 .staff-character-form label:has(textarea),.staff-character-form .membership-row-actions{grid-column:1/-1}
 .staff-character-form input:not([type=checkbox]),.staff-character-form textarea,.staff-character-form select{width:100%;box-sizing:border-box}
 @media(max-width:700px){.staff-character-form{grid-template-columns:1fr}}
+
+/* V0.19.3 — staff character manager in the native top layer. */
+.staff-characters-dialog{
+ width:min(1440px,calc(100vw - 48px));max-width:none;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);
+ box-sizing:border-box;padding:0;margin:auto;overflow:hidden;
+ background:var(--ol-surface-1b2c38,#1b2c38);color:var(--ol-ink-ffffff,#fff);
+ border:1px solid var(--ol-line-466574,#466574);border-radius:16px;
+ box-shadow:0 18px 70px #0007;
+}
+.staff-characters-dialog[open]{display:flex;flex-direction:column}
+.staff-characters-dialog::backdrop{background:#081017b3}
+.staff-characters-dialog .staff-characters-header{
+ flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;
+ padding:20px 24px;margin:0;border-bottom:1px solid var(--ol-line-294653,#294653);
+}
+.staff-characters-header>div{min-width:0}
+.staff-characters-header h3{overflow-wrap:anywhere;font-size:1.15rem}
+.staff-characters-close{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;padding:8px;border-radius:8px}
+.staff-characters-close svg{width:20px;height:20px}
+.staff-characters-body{flex:1 1 auto;min-height:0;min-width:0;padding:20px 24px 24px;overflow:auto;overscroll-behavior:contain}
+.staff-characters-dialog .profile-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.staff-characters-dialog .character-card>div{min-width:0;overflow-wrap:anywhere}
+.staff-characters-dialog .character-card .membership-row-actions{margin-top:12px}
+.staff-characters-dialog .staff-character-form{margin:0 0 20px;max-width:760px;padding:16px;border:1px solid var(--ol-line-294653,#294653);background:var(--ol-surface-14232e,#14232e);border-radius:12px}
+@media(max-width:700px){
+ .staff-characters-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);border-radius:12px}
+ .staff-characters-dialog .staff-characters-header{padding:14px}
+ .staff-characters-body{padding:14px}
+ .staff-characters-dialog .staff-character-form{padding:12px}
+}
