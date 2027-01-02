@@ -235,8 +235,8 @@ export async function POST(req) {
 
                 const result = await pool.query(
                     `INSERT INTO members(name, rank) VALUES($1, $2)
-                     ON CONFLICT(name) DO UPDATE SET active=true, rank=excluded.rank
-                     WHERE NOT members.active RETURNING id`,
+                     ON CONFLICT(name) DO UPDATE SET active=true, rank=excluded.rank, discord_archived=false
+                     WHERE NOT members.active AND NOT EXISTS(SELECT 1 FROM users u WHERE u.discord_id=members.discord_id AND u.discord_left_at IS NOT NULL) RETURNING id`,
                     [d.name.trim(), d.rank]
                 );
                 validate(result.rowCount > 0, 'Membre déjà présent');
@@ -258,7 +258,7 @@ export async function POST(req) {
                 validate(validId(d.id), 'Identifiant invalide');
 
                 await pool.query(
-                    'UPDATE members SET active=false WHERE id=$1',
+                    'UPDATE members SET active=false,discord_archived=false WHERE id=$1',
                     [d.id]
                 );
                 break;

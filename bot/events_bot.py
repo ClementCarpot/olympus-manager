@@ -18,6 +18,9 @@ OLD_CHANNEL=1549219214730993674
 CHANNEL=1544664725940478006
 ROLES={1544664724489117747,1544664724480983053}
 WEB='https://olympus-boune.fr/evenements'
+CREATE_WEB=WEB+'/creer'
+PANEL_MARKER='Olympus Manager · Accès création sorties'
+PANEL_STATE=Path(__file__).resolve().parent/'event-creation-panel.json'
 PREFIX='olympus-event:'
 STATE=Path(__file__).resolve().parent/'event-discord-receipts.json'
 CLASS_LABELS={'cra':'Crâ','ecaflip':'Ecaflip','eniripsa':'Eniripsa','enutrof':'Enutrof','feca':'Féca','iop':'Iop','osamodas':'Osamodas','pandawa':'Pandawa','sacrieur':'Sacrieur','sadida':'Sadida','sram':'Sram','xelor':'Xélor'}
@@ -185,6 +188,58 @@ class CharacterView(discord.ui.View):
                 button.callback=navigate
                 self.add_item(button)
 
+def is_creation_panel(message,client):
+    return message.author.id==client.user.id and any(
+        getattr(embed.footer,'text',None)==PANEL_MARKER for embed in message.embeds)
+
+async def ensure_creation_panel(client):
+    # A separate receipt keeps event history and the permanent panel independent.
+    # A failure to read history is not permission to send a duplicate.
+    channel=client.get_channel(CHANNEL) or await client.fetch_channel(CHANNEL)
+    if getattr(getattr(channel,'guild',None),'id',None)!=GUILD:
+        raise RuntimeError('Salon événements invalide')
+    message=None
+    if PANEL_STATE.exists():
+        receipt=json.loads(PANEL_STATE.read_text(encoding='utf-8'))
+        if str(receipt.get('channel_id'))!=str(CHANNEL):
+            raise RuntimeError('Salon du panneau invalide')
+        try:
+            message=await channel.fetch_message(int(receipt['message_id']))
+        except discord.NotFound:
+            pass
+        if message is not None and not is_creation_panel(message,client):
+            raise RuntimeError('Message panneau inconnu')
+    if message is None:
+        async for old in channel.history(limit=200):
+            if is_creation_panel(old,client):
+                message=old
+                break
+    if message is None:
+        embed=discord.Embed(title='📅 Organiser une sortie',
+            description='Envie d’organiser un donjon, une session de farm ou un tournoi PvP ?\n\n'
+            'Crée ton événement sur Olympus Manager. Il sera publié automatiquement dans ce salon.',
+            color=0xb2dfeb)
+        embed.set_footer(text=PANEL_MARKER)
+        view=discord.ui.View(timeout=None)
+        view.add_item(discord.ui.Button(label='Créer un événement',url=CREATE_WEB))
+        message=await channel.send(embed=embed,view=view,allowed_mentions=discord.AllowedMentions.none())
+    temp=PANEL_STATE.with_suffix('.tmp')
+    temp.write_text(json.dumps({'channel_id':str(CHANNEL),'message_id':str(message.id)}),encoding='utf-8')
+    temp.replace(PANEL_STATE)
+    LOG.info('Panneau création événements : https://discord.com/channels/%s/%s/%s',GUILD,CHANNEL,message.id)
+    if not message.pinned:
+        try:
+            await message.pin(reason='Accès permanent à la création des sorties Olympus')
+        except discord.HTTPException:
+            LOG.warning('Panneau envoyé : épingle-le manuellement dans sorties-guilde.')
+    return message
+
+async def creation_panel_task(client):
+    try:
+        await ensure_creation_panel(client)
+    except Exception as exc:
+        LOG.warning('Panneau création indisponible (%s). Nouvelle tentative au redémarrage.',type(exc).__name__)
+
 def receipts():
     if not STATE.exists():return {}
     return json.loads(STATE.read_text(encoding='utf-8'))
@@ -195,9 +250,169 @@ def remember(state,ident,message,channel):
     temp.write_text(json.dumps(state),encoding='utf-8')
     temp.replace(STATE)
 
+def discord_member_payload(member):
+    return {'id':str(member.id),'name':member.global_name or member.name,
+            'username':member.name,'guild_name':member.display_name,
+            'roles':[str(r.id) for r in member.roles if r.id in ROLES]}
+
+async def roster_worker(client):
+    if not client.intents.members:
+        LOG.warning('Liste Discord inactive : Server Members Intent non activé dans le bot.')
+        return
+    while not client.is_closed():
+        try:
+            guild=client.get_guild(GUILD)
+            if guild is None or guild.unavailable:
+                await asyncio.sleep(30)
+                continue
+            batch=[];count=0
+            async for member in guild.fetch_members(limit=None):
+                if member.bot or not any(r.id in ROLES for r in member.roles):continue
+                payload=discord_member_payload(member)
+                if batch and (len(batch)==8 or len(json.dumps({'action':'roster-batch','members':batch+[payload]}).encode())>3500):
+                    await asyncio.to_thread(call,{'action':'roster-batch','members':batch})
+                    batch=[]
+                batch.append(payload);count+=1
+            if batch:await asyncio.to_thread(call,{'action':'roster-batch','members':batch})
+            LOG.info('Liste Discord synchronisée : %s comptes éligibles',count)
+            await asyncio.sleep(300)
+        except asyncio.CancelledError:raise
+        except Exception as exc:
+            LOG.warning('Liste Discord différée (%s). Vérifier Server Members Intent.',type(exc).__name__)
+            await asyncio.sleep(60)
+
+async def check_membership(guild,user_id):
+    # Only an explicit Unknown Member response proves a departure.
+    try:
+        member=await guild.fetch_member(int(user_id))
+    except discord.NotFound as exc:
+        if exc.code!=10007:raise
+        return 'left'
+    return 'present' if any(r.id in ROLES for r in member.roles) else 'unqualified'
+
+async def membership_worker(client,wake):
+    while not client.is_closed():
+        try:
+            guild=client.get_guild(GUILD)
+            if guild is None or guild.unavailable:
+                await asyncio.sleep(30)
+                continue
+            result=await asyncio.to_thread(call,{'action':'membership-due'})
+            if result.get('members'):LOG.info('Verification Discord : %s profil(s)',len(result['members']))
+            for candidate in result.get('members',[]):
+                user_id=candidate['id']
+                try:
+                    status=await check_membership(guild,user_id)
+                    change=await asyncio.to_thread(call,{'action':'membership-record','user_id':user_id,'status':status,'version':candidate['version']})
+                    if any(change.get(k) for k in ('left','returned','archived','restored','removed')):
+                        LOG.info('Synchronisation membre %s : %s (archives=%s, retours=%s, inscriptions retirees=%s)',user_id,status,change.get('archived',0),change.get('restored',0),change.get('removed',0))
+                        wake.set()
+                except asyncio.CancelledError:raise
+                except Exception as exc:
+                    LOG.warning('Verification Discord differee (%s)',type(exc).__name__)
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:raise
+        except Exception as exc:
+            LOG.warning('Synchronisation membres indisponible (%s)',type(exc).__name__)
+            await asyncio.sleep(60)
+
+STAFF_STATE=Path(__file__).resolve().parent/'staff-notification-receipts.json'
+STAFF_MARKER='olympus-staff-notification:'
+STAFF_ALERTS={
+    'first_login':('Nouveau profil','Première connexion au site.',0x8ac9df),
+    'departure':('Départ Discord','Le membre a quitté le serveur.',0xd66a76),
+    'return':('Retour Discord','Le compte est de nouveau autorisé.',0x63bc97),
+}
+
+def validate_staff_channel(channel,guild,staff_role_id,member_role_id):
+    if not isinstance(channel,discord.TextChannel) or channel.guild.id!=guild.id:
+        raise RuntimeError('Salon Staff invalide')
+    staff=guild.get_role(int(staff_role_id))
+    member=guild.get_role(int(member_role_id))
+    me=guild.me
+    if not staff or not member or staff==member or not me:
+        raise RuntimeError('Roles Staff invalides')
+    if channel.permissions_for(guild.default_role).view_channel or channel.permissions_for(member).view_channel:
+        raise RuntimeError('Salon Staff accessible aux membres')
+    if not channel.permissions_for(staff).view_channel:
+        raise RuntimeError('Salon Staff inaccessible au Staff')
+    permissions=channel.permissions_for(me)
+    if not all(getattr(permissions,p,False) for p in ('view_channel','send_messages','read_message_history','embed_links')):
+        raise RuntimeError('Permissions bot insuffisantes')
+    # Fail closed on additional explicit grants, including members and roles.
+    allowed={staff.id,me.id}
+    allowed.update(r.id for r in me.roles if r!=guild.default_role and r.is_bot_managed())
+    for target,overwrite in channel.overwrites.items():
+        if overwrite.view_channel is True and target.id not in allowed:
+            if not isinstance(target,discord.Role) or not target.permissions.administrator:
+                raise RuntimeError('Salon Staff : autre droit de lecture')
+    # Other roles may grant view by default when @everyone is denied at channel level;
+    # check every non-admin role independently, not only the ordinary member role.
+    for role in guild.roles:
+        if role.id in allowed or role.permissions.administrator:continue
+        if channel.permissions_for(role).view_channel:
+            raise RuntimeError('Salon Staff accessible à un autre role')
+
+def save_staff_receipts(state):
+    tmp=STAFF_STATE.with_suffix('.tmp')
+    tmp.write_text(json.dumps(state),encoding='utf-8')
+    tmp.replace(STAFF_STATE)
+
+async def send_staff_alerts_once(client,channel_id):
+    result=await asyncio.to_thread(call,{'action':'staff-notifications-pending'})
+    if not result.get('notifications'):return
+    guild=client.get_guild(GUILD)
+    if guild is None or guild.unavailable:return
+    # Fresh permission state: fetch channel each time, never reuse the events channel.
+    channel=await client.fetch_channel(channel_id)
+    validate_staff_channel(channel,guild,result.get('staff_role_id'),result.get('member_role_id'))
+    state=json.loads(STAFF_STATE.read_text(encoding='utf-8')) if STAFF_STATE.exists() else {}
+    for item in result['notifications']:
+        ident=str(item['id'])
+        marker=STAFF_MARKER+ident
+        cached=state.get(ident)
+        if cached and cached['channel_id']!=str(channel_id):
+            raise RuntimeError('Un ancien accusé concerne un autre salon')
+        if not cached:
+            found=None
+            async for message in channel.history(limit=200):
+                if message.author.id==client.user.id and any(e.footer.text==marker for e in message.embeds):
+                    found=message
+                    break
+            if found is None:
+                title,description,color=STAFF_ALERTS[item['kind']]
+                embed=discord.Embed(title=title,description=safe(item['display_name'])+'\n'+description,color=color,timestamp=dt.datetime.fromisoformat(item['created_at'].replace('Z','+00:00')))
+                embed.set_footer(text=marker)
+                found=await channel.send(embed=embed,allowed_mentions=discord.AllowedMentions.none())
+            cached={'message_id':str(found.id),'channel_id':str(channel_id)}
+            state[ident]=cached
+            save_staff_receipts(state)
+        await asyncio.to_thread(call,{'action':'staff-notifications-ack','id':ident,**cached})
+        state.pop(ident,None)
+        save_staff_receipts(state)
+
+async def staff_alert_worker(client):
+    raw=os.environ.get('STAFF_ALERT_CHANNEL_ID','').strip()
+    if not raw:return
+    if not raw.isdigit() or not 17<=len(raw)<=20:
+        LOG.warning('STAFF_ALERT_CHANNEL_ID invalide ; alertes Discord désactivées.')
+        return
+    while not client.is_closed():
+        try:
+            await send_staff_alerts_once(client,int(raw))
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:raise
+        except Exception as exc:
+            LOG.warning('Alertes Staff différées (%s) : vérifier salon privé et permissions.',type(exc).__name__)
+            await asyncio.sleep(60)
+
 def install(client):
     """Expose one ready hook; the existing perco worker remains unchanged."""
     task=None
+    panel_task=None
+    membership_task=None
+    staff_alert_task=None
+    roster_task=None
     state=None
     wake=asyncio.Event()
 
@@ -269,7 +484,7 @@ def install(client):
         if len(parts)!=3 or not parts[1].isdigit() or parts[2] not in {*ANSWERS,'character'}:return
         try:
             await interaction.response.defer(ephemeral=True,thinking=True)
-            payload={'id':parts[1],'message_id':str(interaction.message.id),'channel_id':str(interaction.channel_id),'user_id':str(interaction.user.id)}
+            payload={'id':parts[1],'message_id':str(interaction.message.id),'channel_id':str(interaction.channel_id),'user_id':str(interaction.user.id),'discord_member':discord_member_payload(interaction.user)}
             if parts[2] in ('yes','character'):
                 mode='change' if parts[2]=='character' else 'join'
                 result=await asyncio.to_thread(call,{**payload,'action':'characters','mode':mode})
@@ -286,8 +501,12 @@ def install(client):
         except Exception:
             if interaction.response.is_done():await interaction.followup.send('Service temporairement indisponible, réessaie.',ephemeral=True)
     async def ready():
-        nonlocal task
+        nonlocal task,panel_task,membership_task,staff_alert_task,roster_task
         if not os.environ.get('EVENTS_BOT_KEY') or not os.environ.get('EVENTS_BOT_URL'):
             LOG.warning('Module evenements non configure');return
         if task is None or task.done():task=asyncio.create_task(sync())
+        if panel_task is None:panel_task=asyncio.create_task(creation_panel_task(client))
+        if membership_task is None or membership_task.done():membership_task=asyncio.create_task(membership_worker(client,wake))
+        if os.environ.get("STAFF_ALERT_CHANNEL_ID") and (staff_alert_task is None or staff_alert_task.done()):staff_alert_task=asyncio.create_task(staff_alert_worker(client))
+        if roster_task is None or roster_task.done():roster_task=asyncio.create_task(roster_worker(client))
     return ready

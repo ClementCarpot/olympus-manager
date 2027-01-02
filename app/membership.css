@@ -1,0 +1,27 @@
+.member-management{display:grid;gap:16px;min-width:0}
+.membership-panel{min-width:0;margin:0}
+.membership-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.membership-toolbar h3{margin:0 auto 0 0}
+.membership-toolbar input{width:min(360px,100%)}
+.membership-table{overflow-x:auto}
+.membership-table table{min-width:650px}
+.membership-table td:last-child{white-space:nowrap}
+.membership-discord-name{display:block;margin-top:4px;color:var(--ol-ink-9dbbc6,#9dbbc6);overflow-wrap:anywhere}
+.membership-row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.membership-row-actions button,.membership-form-row button{font-size:.875rem}
+.membership-pending-list{display:grid;gap:10px}
+.membership-profile{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px;border:1px solid var(--ol-line-294653,#294653);background:var(--ol-surface-14232e,#14232e);border-radius:11px}
+.membership-profile>div:first-child{min-width:0}
+.membership-form-row{flex:1 1 100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}
+.membership-form-row input,.membership-form-row select{flex:1 1 150px;min-width:0;max-width:100%}
+.membership-empty{text-align:center;color:var(--ol-ink-9dbbc6,#9dbbc6);padding:16px 0}
+@media(max-width:700px){.membership-toolbar input{width:100%}.membership-profile{align-items:flex-start}.membership-form-row button{width:100%}}
+.staff-characters .membership-toolbar>div{flex:1}
+.staff-characters .membership-toolbar h3{margin:0 0 4px}
+.staff-characters .profile-grid{margin-top:16px}
+.staff-character-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.staff-character-form label{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.staff-character-form label:has(input[type=checkbox]){flex-direction:row;align-items:center}
+.staff-character-form label:has(textarea),.staff-character-form .membership-row-actions{grid-column:1/-1}
+.staff-character-form input:not([type=checkbox]),.staff-character-form textarea,.staff-character-form select{width:100%;box-sizing:border-box}
+@media(max-width:700px){.staff-character-form{grid-template-columns:1fr}}

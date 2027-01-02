@@ -24,17 +24,17 @@ export async function lockEvent(db,id){
 }
 export function ensureOpen(e){if(e.status!=='open'||new Date(e.starts_at).getTime()<=Date.now())fail('Les inscriptions sont fermées.',409)}
 export async function promote(db,e){
- if(e.capacity===null){await db.query("UPDATE guild_event_rsvps SET answer='yes' WHERE event_id=$1 AND answer='wait'",[e.id]);return}
+ if(e.capacity===null){await db.query("UPDATE guild_event_rsvps SET answer='yes' WHERE event_id=$1 AND answer='wait' AND EXISTS(SELECT 1 FROM users u WHERE u.discord_id=guild_event_rsvps.user_id AND u.discord_left_at IS NULL)",[e.id]);return}
  const yes=Number((await db.query("SELECT count(*) FROM guild_event_rsvps WHERE event_id=$1 AND answer='yes'",[e.id])).rows[0].count);
  if(yes<e.capacity)await db.query(`UPDATE guild_event_rsvps SET answer='yes' WHERE (event_id,user_id) IN
- (SELECT event_id,user_id FROM guild_event_rsvps WHERE event_id=$1 AND answer='wait' ORDER BY joined_at,user_id LIMIT $2)`,[e.id,e.capacity-yes]);
+ (SELECT r.event_id,r.user_id FROM guild_event_rsvps r JOIN users u ON u.discord_id=r.user_id WHERE r.event_id=$1 AND r.answer='wait' AND u.discord_left_at IS NULL ORDER BY r.joined_at,r.user_id LIMIT $2)`,[e.id,e.capacity-yes]);
 }
 export function ensureRegistrationOpen(e){
  ensureOpen(e);
  if(registrationPending(e))fail('Les inscriptions ouvriront lors de la publication sur Discord.',409);
 }
 async function ensureRegistered(db,user){
- if(!(await db.query('SELECT 1 FROM users WHERE discord_id=$1',[user])).rowCount)fail('Connecte-toi une première fois sur Olympus Manager.',403);
+ if(!(await db.query('SELECT 1 FROM users WHERE discord_id=$1 AND discord_left_at IS NULL FOR SHARE',[user])).rowCount)fail('Profil indisponible : contacte le Staff.',403);
 }
 export async function charactersFor(db,user){
  const rows=(await db.query('SELECT id,name,class,sex FROM characters WHERE owner_id=$1 ORDER BY principal DESC,name,id',[user])).rows;

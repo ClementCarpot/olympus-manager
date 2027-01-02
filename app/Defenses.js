@@ -140,7 +140,7 @@ export default function Defenses({staff}){
     try{
       const r=await fetch('/api/defenses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month,...d})});
       const j=await r.json();if(!r.ok){if(r.status===409&&j.code==='SIMILAR_FIGHT'&&d.action==='approve'){X({request:d,message:j.error});return}throw Error(j.error)}
-      N('Modification enregistrée');F(null);await load();
+      N('Modification enregistrée');F(null);window.dispatchEvent(new Event('olympus-staff-refresh'));await load();
     }catch(e){E(e.message)}finally{B(false)}
   }
   const fights=asList(data?.fights),pending=fights.filter(f=>f.status==='pending'),approved=fights.filter(f=>f.status==='approved');

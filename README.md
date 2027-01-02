@@ -70,7 +70,7 @@ absolue de sécurité.
 
 ## Version
 
-**Version actuelle : 0.17**
+**Version actuelle :** 0.19.2
 
 ## Avertissement
 
@@ -88,3 +88,17 @@ non affilié à Ankama ou Discord.
 - Illustrations personnalisees pour les evenements.
 - Calendrier personnalise.
 - Synchronisation acceleree entre Discord et le site.
+
+### V0.19.2 — 2 janvier 2027
+
+- Synchronisation des membres Discord
+- Association des comptes aux fiches de cotisation
+- Gestion des membres sans connexion préalable
+- Gestion des personnages par le Staff
+- Archivage automatique lors des départs Discord
+- Réactivation automatique lors des retours
+- Notifications de première connexion, départ et retour
+- Retrait individuel des notifications
+- Compteur des défenses de percepteurs à valider
+- Participation aux événements depuis Discord sans connexion au site
+- Conservation de l'historique financier

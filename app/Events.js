@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {usePathname} from 'next/navigation';
 import {categories} from './events-rules.mjs';
 import EventDateTime from './EventDateTime';
 import {localInput,localDateAfter,moveStart,validateDates} from './event-dates.mjs';
@@ -107,10 +108,20 @@ function EventForm({draft,setDraft,busy,close,post,characters}){
  </form></article>
 }
 export default function Events(){
+ const pathname=usePathname();
  const [data,D]=useState(null),[err,E]=useState(''),[notice,N]=useState(''),[draft,F]=useState(null),[tab,T]=useState('upcoming'),[busy,B]=useState(false),[confirmation,C]=useState(null),[picker,K]=useState(null);
  const request=useRef(0),working=useRef(false),polling=useRef(false);
  async function load(){const id=++request.current;const r=await fetch('/api/events',{cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error);if(id===request.current)D(j)}
  useEffect(()=>{load().catch(e=>E(e.message));const refresh=()=>{if(working.current||polling.current||document.hidden)return;polling.current=true;load().catch(()=>{}).finally(()=>{polling.current=false})};const timer=setInterval(refresh,5000);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);request.current++}},[]);
+ // The exact allowlisted path survives OAuth login. Consume the creation
+ // navigation once the authenticated event data is ready.
+ const ready=!!data;
+ useEffect(()=>{
+  if(!ready||pathname!=='/evenements/creer')return;
+  F(newDraft());T('upcoming');E('');
+  window.history.replaceState(null,'','/evenements');
+  window.scrollTo({top:0,behavior:'smooth'});
+ },[pathname,ready]);
  async function post(d){if(working.current)return false;working.current=true;B(true);E('');N('');try{const r=await fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json();if(!r.ok)throw Error(j.error);if(j.deleted){D(previous=>previous?{...previous,events:previous.events.filter(e=>String(e.id)!==String(j.id))}:previous)}N(j.character_changed?'Personnage modifié.':j.deleted?'Événement supprimé de l’historique.':j.answer?'Réponse : '+answerLabel[j.answer]:j.permanent?'Série permanente créée. Annonce Discord planifiée.':j.count>1?j.count+' sorties créées. Annonces Discord planifiées.':j.series_stopped?'Série arrêtée. '+j.cancelled+' sorties annulées.':j.cancelled!==undefined?j.cancelled+' sorties annulées.':j.updated!==undefined?j.updated+' sorties modifiées.':'Événement enregistré. Synchronisation Discord planifiée.');try{await load()}catch{E('Modification enregistrée, actualisation indisponible.')}return true}catch(e){E(e.message);return false}finally{working.current=false;B(false)}}
  function chooseCharacter(action){if(working.current)return;E('');K(action)}
  async function confirmCharacter(character_id){if(!picker||working.current)return;const ok=await post(picker.mode==='change'?{action:'character',id:picker.id,character_id}:{action:'reply',id:picker.id,answer:'yes',character_id});if(ok)K(null)}

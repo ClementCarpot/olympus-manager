@@ -27,7 +27,7 @@ export async function POST(req){
  const output=await transaction(async db=>{
  if(d.action==='create'){
    if(!validUuid(d.request_id))fail('Identifiant invalide.');
-   await db.query('SELECT discord_id FROM users WHERE discord_id=$1 FOR NO KEY UPDATE',[s.id]);
+   if(!(await db.query('SELECT discord_id FROM users WHERE discord_id=$1 AND discord_left_at IS NULL FOR NO KEY UPDATE',[s.id])).rowCount)fail('Compte Discord absent.',403);
    const prior=(await db.query('SELECT id,owner_id,series_id,series_count FROM guild_events WHERE request_id=$1',[d.request_id])).rows[0];
    if(prior){if(prior.owner_id!==s.id)fail('Identifiant déjà utilisé.',409);return {id:prior.id,count:prior.series_count||1,permanent:!!prior.series_id&&prior.series_count===null}}
    let args,occurrences;const repeat=d.repeat??'none',repeatCount=d.repeat_count??1,permanent=repeatCount==='unlimited';
